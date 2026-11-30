@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+.env
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Data: never committed (download in Colab instead)
+data/*
+!data/README.md
+!data/samples/
+*.csv.gz
+*.zip
+*.parquet
+
+# Trained models
+models/*
+!models/.gitkeep
+*.joblib
+*.pkl
+
+# Editors and OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

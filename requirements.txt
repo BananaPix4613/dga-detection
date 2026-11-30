@@ -1,0 +1,8 @@
+# Pin scikit-learn to the exact version Colab uses once known, so models trained there load locally.
+numpy
+pandas
+scikit-learn
+matplotlib
+tldextract
+joblib
+pytest
