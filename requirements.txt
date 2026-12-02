@@ -1,8 +1,9 @@
-# Pin scikit-learn to the exact version Colab uses once known, so models trained there load locally.
+# scikit-learn and tldextract are pinned. The Colab training notebook installs these
+# same versions, so the saved model loads here and domains normalize the same way.
 numpy
 pandas
-scikit-learn
+scikit-learn==1.9.1
 matplotlib
-tldextract
+tldextract==5.4.0
 joblib
 pytest
