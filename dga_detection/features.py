@@ -13,6 +13,7 @@ import math
 import string
 from collections import Counter
 
+import pandas as pd
 import tldextract
 
 # Use the public suffix list bundled with tldextract instead of downloading the
@@ -28,6 +29,18 @@ _EXTRACT = tldextract.TLDExtract(
 # digits, hyphens and underscores are neither.
 VOWELS = frozenset("aeiou")
 CONSONANTS = frozenset(string.ascii_lowercase) - VOWELS
+
+# Column order of the feature table. Training and the CLI both use this list,
+# so the model always sees the features in the same order.
+FEATURE_COLUMNS = [
+    "length",
+    "entropy",
+    "digit_ratio",
+    "vowel_ratio",
+    "max_consonant_run",
+    "hyphen_count",
+    "bigram_score",
+]
 
 
 def _is_ip_address(text):
@@ -164,3 +177,38 @@ def hyphen_count(name):
         "my-site" -> 1
     """
     return name.count("-")
+
+
+def build_feature_frame(names, bigram_model):
+    """Return a DataFrame with one row per name and one column per feature.
+
+    names: a list or pandas Series of names already passed through
+        normalize_domain(). Don't pass raw domains, and don't normalize twice:
+        "info.com" -> "info" is right, but normalizing "info" again gives "".
+    bigram_model: a fitted BigramModel (fit on legitimate training names only).
+
+    Columns follow FEATURE_COLUMNS. If names is a Series, the result keeps its
+    index, so the rows still line up with the labels. An empty name gets the
+    same values the single functions give it (0, 0.0, and the model's
+    mean_score), so callers should drop "" names before training.
+
+    Raises ValueError if a name is not a string or still contains a dot, which
+    means it was not normalized.
+    """
+    names = pd.Series(names, dtype=object)
+    for name in names:
+        if not isinstance(name, str) or "." in name:
+            raise ValueError(
+                f"expected a name from normalize_domain(), got {name!r}"
+            )
+
+    columns = {
+        "length": [length(name) for name in names],
+        "entropy": [entropy(name) for name in names],
+        "digit_ratio": [digit_ratio(name) for name in names],
+        "vowel_ratio": [vowel_ratio(name) for name in names],
+        "max_consonant_run": [max_consonant_run(name) for name in names],
+        "hyphen_count": [hyphen_count(name) for name in names],
+        "bigram_score": [bigram_model.score(name) for name in names],
+    }
+    return pd.DataFrame(columns, index=names.index, columns=FEATURE_COLUMNS)

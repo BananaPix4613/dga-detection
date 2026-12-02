@@ -1,11 +1,15 @@
 """Tests for dga_detection.features."""
 
+import math
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
+from dga_detection.bigram import BigramModel
 from dga_detection.features import (
+    FEATURE_COLUMNS,
+    build_feature_frame,
     digit_ratio,
     entropy,
     hyphen_count,
@@ -203,3 +207,105 @@ def test_features_on_sample_file():
         assert 0.0 <= vowel_ratio(name) <= 1.0
         assert 0 <= max_consonant_run(name) <= length(name)
         assert 0 <= hyphen_count(name) <= length(name)
+
+
+# ---------------------------------------------------------------------------
+# Feature table. Inputs are already-normalized names.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def tiny_model():
+    # Same tiny model as tests/test_bigram.py: score("ab") is log(0.5).
+    return BigramModel().fit(["ab", "abc"])
+
+
+def test_frame_has_one_column_per_feature_in_order(tiny_model):
+    frame = build_feature_frame(["ab", "google"], tiny_model)
+    assert list(frame.columns) == FEATURE_COLUMNS
+    assert len(FEATURE_COLUMNS) == 7
+
+
+def test_frame_has_one_row_per_name(tiny_model):
+    frame = build_feature_frame(["ab", "google", "x1-y"], tiny_model)
+    assert len(frame) == 3
+
+
+def test_frame_known_values(tiny_model):
+    row = build_feature_frame(["ab"], tiny_model).iloc[0]
+    assert row["length"] == 2
+    assert row["entropy"] == pytest.approx(1.0)
+    assert row["digit_ratio"] == pytest.approx(0.0)
+    assert row["vowel_ratio"] == pytest.approx(0.5)
+    assert row["max_consonant_run"] == 1
+    assert row["hyphen_count"] == 0
+    assert row["bigram_score"] == pytest.approx(math.log(0.5))
+
+
+def test_frame_empty_name_does_not_crash(tiny_model):
+    row = build_feature_frame([""], tiny_model).iloc[0]
+    assert row["length"] == 0
+    assert row["entropy"] == 0.0
+    assert row["digit_ratio"] == 0.0
+    assert row["vowel_ratio"] == 0.0
+    assert row["max_consonant_run"] == 0
+    assert row["hyphen_count"] == 0
+    assert row["bigram_score"] == tiny_model.mean_score
+
+
+def test_frame_matches_single_functions(tiny_model):
+    names = ["google", "abc123", "my-site", "xkcd", "a"]
+    frame = build_feature_frame(names, tiny_model)
+    for i, name in enumerate(names):
+        row = frame.iloc[i]
+        assert row["length"] == length(name)
+        assert row["entropy"] == pytest.approx(entropy(name))
+        assert row["digit_ratio"] == pytest.approx(digit_ratio(name))
+        assert row["vowel_ratio"] == pytest.approx(vowel_ratio(name))
+        assert row["max_consonant_run"] == max_consonant_run(name)
+        assert row["hyphen_count"] == hyphen_count(name)
+        assert row["bigram_score"] == pytest.approx(tiny_model.score(name))
+
+
+def test_frame_keeps_series_index(tiny_model):
+    # Rows must stay lined up with their labels after a split or a filter.
+    names = pd.Series(["google", "ab"], index=[10, 42])
+    frame = build_feature_frame(names, tiny_model)
+    assert list(frame.index) == [10, 42]
+    assert frame.loc[42, "length"] == 2
+
+
+def test_frame_empty_input(tiny_model):
+    frame = build_feature_frame([], tiny_model)
+    assert len(frame) == 0
+    assert list(frame.columns) == FEATURE_COLUMNS
+
+
+@pytest.mark.parametrize("bad", ["google.com", "mail.google.com", None, 123])
+def test_frame_rejects_names_that_were_not_normalized(tiny_model, bad):
+    with pytest.raises(ValueError):
+        build_feature_frame(["google", bad], tiny_model)
+
+
+def test_frame_needs_fitted_bigram_model():
+    with pytest.raises(RuntimeError):
+        build_feature_frame(["google"], BigramModel())
+
+
+def test_frame_on_sample_file():
+    sample = pd.read_csv(SAMPLE_CSV, keep_default_na=False)
+    names = sample["domain"].map(normalize_domain)
+    names = names[names != ""]
+    is_dga = sample.loc[names.index, "is_dga"]
+    model = BigramModel().fit(names[is_dga == 0])
+
+    frame = build_feature_frame(names, model)
+
+    assert list(frame.columns) == FEATURE_COLUMNS
+    assert len(frame) == len(names)
+    assert frame.index.equals(names.index)
+    assert frame.notna().all().all()
+    assert (frame["length"] >= 1).all()
+    assert frame["digit_ratio"].between(0.0, 1.0).all()
+    assert frame["vowel_ratio"].between(0.0, 1.0).all()
+    assert (frame["bigram_score"] < 0).all()
