@@ -5,7 +5,15 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from dga_detection.features import normalize_domain
+from dga_detection.features import (
+    digit_ratio,
+    entropy,
+    hyphen_count,
+    length,
+    max_consonant_run,
+    normalize_domain,
+    vowel_ratio,
+)
 
 SAMPLE_CSV = Path(__file__).parent.parent / "data" / "samples" / "sample.csv"
 
@@ -89,3 +97,109 @@ def test_sample_file_normalizes_without_errors():
         assert isinstance(name, str)
         assert "." not in name
         assert name == name.strip().lower()
+
+
+# ---------------------------------------------------------------------------
+# Simple features. Inputs are already-normalized names.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [("google", 6), ("a", 1), ("abc-123", 7), ("", 0)],
+)
+def test_length(name, expected):
+    assert length(name) == expected
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("aaaa", 0.0),
+        ("a", 0.0),
+        ("ab", 1.0),
+        ("aabb", 1.0),
+        ("abcd", 2.0),
+        ("abcdefgh", 3.0),    # 8 equally common characters -> log2(8)
+        ("google", 1.9182958340544893),
+        ("", 0.0),
+    ],
+)
+def test_entropy(name, expected):
+    assert entropy(name) == pytest.approx(expected)
+
+
+def test_entropy_is_never_negative_zero():
+    # -0.0 == 0.0 is True, but it prints as "-0.0"; make sure we return 0.0.
+    assert str(entropy("aaaa")) == "0.0"
+
+
+def test_entropy_order_does_not_matter():
+    assert entropy("abcabc") == pytest.approx(entropy("aabbcc"))
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("google", 0.0),
+        ("abc123", 0.5),
+        ("a1b2c3d4", 0.5),
+        ("1234", 1.0),
+        ("", 0.0),
+    ],
+)
+def test_digit_ratio(name, expected):
+    assert digit_ratio(name) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("google", 0.5),
+        ("aeiou", 1.0),
+        ("rhythm", 0.0),      # "y" is not a vowel
+        ("xkcd", 0.0),
+        ("a1b2", 0.25),       # digits count toward the length
+        ("", 0.0),
+    ],
+)
+def test_vowel_ratio(name, expected):
+    assert vowel_ratio(name) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("google", 2),        # "gl"
+        ("strength", 4),      # "ngth"
+        ("rhythm", 6),        # "y" counts as a consonant
+        ("xkcd", 4),
+        ("aeiou", 0),
+        ("bc1df", 2),         # a digit ends a run
+        ("bc-df", 2),         # a hyphen ends a run
+        ("12345", 0),
+        ("", 0),
+    ],
+)
+def test_max_consonant_run(name, expected):
+    assert max_consonant_run(name) == expected
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [("google", 0), ("my-site", 1), ("a--b-c", 3), ("", 0)],
+)
+def test_hyphen_count(name, expected):
+    assert hyphen_count(name) == expected
+
+
+def test_features_on_sample_file():
+    sample = pd.read_csv(SAMPLE_CSV, keep_default_na=False)
+    for domain in sample["domain"]:
+        name = normalize_domain(domain)
+        assert length(name) == len(name)
+        assert entropy(name) >= 0.0
+        assert 0.0 <= digit_ratio(name) <= 1.0
+        assert 0.0 <= vowel_ratio(name) <= 1.0
+        assert 0 <= max_consonant_run(name) <= length(name)
+        assert 0 <= hyphen_count(name) <= length(name)
