@@ -84,7 +84,7 @@ All data loading and training happen in Google Colab, because the datasets are t
 | --- | --- | --- |
 | `01_explore.ipynb` | Looks at the raw dataset: columns, class balance, DGA families, odd rows | `data/samples/sample.csv` (300-row test sample) |
 | `02_train.ipynb` | Normalizes, removes repeats, samples 200,000 names (50/50), splits 80/20, runs 5-fold cross-validation, trains both models | `split.csv.gz`, both models, `cv_scores.csv`, `dga_model.joblib` |
-| `03_evaluate.ipynb` | Test-set metrics, confusion matrices, ROC curves, false positives, recall per family | `test_scores.csv`, three figures |
+| `03_evaluate.ipynb` | Test-set metrics, confusion matrices, ROC curves, false positives, recall per family, Random Forest feature importance | `test_scores.csv`, four figures |
 | `04_generalization.ipynb` | Held-out families, fresh Tranco domains, dictionary DGAs, speed | three figures |
 
 Before running 02–04:
