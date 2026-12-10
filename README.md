@@ -89,7 +89,7 @@ All data loading and training happen in Google Colab, because the datasets are t
 
 Before running 02–04:
 
-1. **GitHub token.** These notebooks clone this repository so they use the same code as the CLI. They read a token from Colab Secrets (the key icon on the left), named `GITHUB_TOKEN`. A fine-grained GitHub token with read-only access to public repositories is enough. The token is never printed or saved in the clone.
+1. **GitHub token (optional).** These notebooks clone this repository so they use the same code as the CLI. The repository is public, so no token is needed. If a Colab secret named `GITHUB_TOKEN` exists (the key icon on the left), it is used instead, which also works for a private copy. The token is never printed or saved in the clone.
 2. **Google Drive.** The notebooks mount Google Drive and keep their outputs in `My Drive/dga-detection/`. 03 and 04 load what 02 saved there.
 
 Each notebook first installs the pinned scikit-learn and tldextract versions. All splits, samples and models use `random_state=42`. Datasets are pinned to fixed versions (see [Data sources](#data-sources)), so a rerun gives the same split and scores. Figures are downloaded as a zip and unzipped into `reports/figures/`.
